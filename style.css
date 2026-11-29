@@ -1,0 +1,64 @@
+/* VOICE: laut und robust – ein Werkstatt-Instrument, kein Showroom
+   IDEA: Armaturenbrett eines Monster Trucks, Riffelblech und Chrom
+   PICTURE: großer analoger Drehzahlmesser mit Schaltlicht in der Mitte
+   COLOUR and TYPE: Schlamm-Dunkel, Flammenorange, Chrom; Bowlby One + Barlow Semi Condensed
+   LAYOUT: drei Spalten im Querformat (Tesla-Display), unter 820px gestapelt */
+:root{color-scheme:dark;--bg:#1b1510;--panel:#261d16;--ink:#f4ede4;--muted:#b3a393;--accent:#ff5a1f;--support:#cfd5dc;--red:#ff2b2b;--face:#2b2a29;--onaccent:#1a0d05;--display:"Bowlby One",Impact,sans-serif;--band:repeating-linear-gradient(-45deg,#ff5a1f 0 14px,#1b1510 14px 28px)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 "Barlow Semi Condensed",system-ui,sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.app{min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto auto}
+.top{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:12px max(3vw,14px) 20px;background:var(--panel)}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:var(--band)}
+.brand{display:grid;margin-inline-end:auto}
+.brand b{font:26px/1.05 var(--display)}
+.brand small{color:var(--muted);font-size:15px}
+button,select{font:inherit;color:var(--ink);min-height:48px;border-radius:12px;border:2px solid rgba(255,255,255,.18);background:transparent;cursor:pointer}
+select{padding:0 14px;background:var(--bg)}
+.sel{display:flex;align-items:center;gap:10px;color:var(--muted);font-weight:700}
+.seg{display:inline-flex;border:2px solid rgba(255,255,255,.18);border-radius:12px;overflow:hidden}
+.seg{max-width:100%}.seg button{border:0;border-radius:0;color:var(--muted);padding:0 14px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--onaccent)}
+.start{background:var(--accent);color:var(--onaccent);font:22px var(--display);padding:0 28px;border:0}
+.start.on{background:transparent;color:var(--accent);box-shadow:inset 0 0 0 3px var(--accent)}
+.dash{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(12px,3vw,40px);padding:clamp(12px,2.5vw,32px) max(3vw,14px)}
+.tachwrap{width:min(62dvh,46vw,640px);aspect-ratio:1}
+.tachwrap svg{width:100%;height:100%;display:block}
+.side{display:grid;gap:18px;align-content:center}
+.left{justify-items:end;text-align:end}
+.right{justify-items:start}
+.art{width:min(220px,100%)}
+.art svg{width:100%;display:block}
+.readout,.gearbox{display:grid}
+.left .readout{justify-items:end}
+.big{font:clamp(60px,8.5vw,124px)/.92 var(--display);font-variant-numeric:tabular-nums}
+#gear{color:var(--accent)}
+.lbl{color:var(--muted);font-size:16px;font-weight:700}
+.status{margin:0;color:var(--muted);font-size:16px;max-width:26ch}
+.status.ok{color:var(--support)}
+.meter{width:min(260px,100%);display:grid;gap:6px}
+.bar{height:16px;border-radius:8px;background:rgba(255,255,255,.1);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.shiftbtns{display:flex;gap:12px}
+.shiftbtns button{width:76px;height:64px;font:30px var(--display)}
+.shiftbtns button:disabled{opacity:.35;cursor:default}
+.controls{display:flex;flex-wrap:wrap;gap:16px;padding:0 max(3vw,14px) 14px}
+.pedals{display:flex;gap:14px;flex:1 1 420px}
+.pedal{flex:1;min-height:96px;border-radius:16px;font:24px var(--display);touch-action:none;border:0;background:#45372b}
+.pedal.gas{background:var(--accent);color:var(--onaccent)}
+.pedal.rev{box-shadow:inset 0 0 0 3px var(--support);background:transparent}
+.pedal.down{transform:translateY(3px);filter:brightness(1.2)}
+.gpsmode .gas,.gpsmode .brake{display:none}
+details.sound{flex:1 1 320px;background:var(--panel);border-radius:16px;padding:4px 18px}
+summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 20px;padding:6px 0 14px}
+.sliders label{display:grid;gap:2px;font-size:15px;color:var(--muted)}
+input[type=range]{width:100%;height:36px;accent-color:var(--accent)}
+.note{margin:0;padding:0 max(3vw,14px) 16px;color:var(--muted);font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:700;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--support);outline-offset:2px}
+.sl{transition:fill .05s}
+@media(max-width:820px){.dash{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tachwrap{grid-column:1/-1;order:-1;width:min(92vw,520px);justify-self:center}.left{justify-items:start;text-align:start}.left .readout{justify-items:start}.art{display:none}}
+@media(max-width:600px){.sel{flex-basis:100%}.sel select{flex:1}.pedal{min-height:80px;font-size:19px}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
