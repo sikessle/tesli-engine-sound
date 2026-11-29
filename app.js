@@ -8,68 +8,25 @@ let set={car:CARS[0].id,src:'sim',man:false,exh:'sport',vol:.8,tone:.5,crk:.6,bn
 try{Object.assign(set,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(set))}catch(e){}};
 
-let car=CARS.find(c=>c.id===set.car)||CARS[0],ctx=null,send=()=>{},analyser=null,scopeBuf=null,cyl=8;
+let car=CARS.find(c=>c.id===set.car)||CARS[0],ctx=null,send=()=>{};
 const S={running:false,starting:-1,v:0,vT:0,vPrev:0,a:0,gear:1,rpm:0,thr:0,gasIn:0,brkIn:0,revIn:0,gas:false,brk:false,rev:false,
   shift:null,cool:0,limT:0,peak:0,prevThr:0,offT:0,needle:0,needleV:0,watch:null,lastFix:null,fixT:0};
 
-/* ---------- Drehzahlmesser aus der Fahrzeug-Konfiguration bauen ---------- */
-function buildTach(c){
-  const g=c.gauge,t=c.theme,cx=200,cy=200,R=172;
-  const ang=r=>g.startDeg+g.sweep*r/g.maxRpm;
-  const pt=(d,r)=>[cx+r*Math.sin(d*Math.PI/180),cy-r*Math.cos(d*Math.PI/180)];
-  const f=n=>n.toFixed(1);
-  const arc=(a0,a1,r)=>{const[x0,y0]=pt(a0,r),[x1,y1]=pt(a1,r);return`M${f(x0)} ${f(y0)}A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${f(x1)} ${f(y1)}`};
-  const font=`font-family='${t.display.replace(/'/g,"")}' font-weight="800"`;
-  let ticks='',nums='',screws='';
-  for(let r=0;r<=g.maxRpm;r+=g.minor){
-    const maj=r%g.major===0,half=r%(g.major/2)===0,a=ang(r),[x0,y0]=pt(a,R-4),[x1,y1]=pt(a,R-(maj?26:half?16:10));
-    const col=r>=g.redline?t.red:t.faceInk;
-    ticks+=`<line x1="${f(x0)}" y1="${f(y0)}" x2="${f(x1)}" y2="${f(y1)}" stroke="${col}" stroke-width="${maj?5:half?3:2}" stroke-linecap="round"/>`;
-    if(maj){const[xn,yn]=pt(a,R-50);nums+=`<text x="${f(xn)}" y="${f(yn+14)}" text-anchor="middle" font-size="40" fill="${col}" ${font}>${r/1000}</text>`}
-  }
-  for(let k=0;k<8;k++){
-    const[x,y]=pt(k*45,191);
-    screws+=`<g transform="translate(${f(x)} ${f(y)}) rotate(${k*45+20})"><circle r="6.5" fill="#d9dcdf" stroke="#3a3a3a" stroke-width="1.5"/><path d="M-3 -3L3 3M3 -3L-3 3" stroke="#3a3a3a" stroke-width="1.6"/></g>`;
-  }
-  const badge=[].concat(g.badge||[]);
-  $('tach').innerHTML=`<defs>
-    <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset=".35" stop-color="#8a9097"/><stop offset=".55" stop-color="#e2e5e8"/><stop offset=".8" stop-color="#6b7077"/><stop offset="1" stop-color="#b9bec4"/></linearGradient>
-    <radialGradient id="dial" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#fffdf6"/><stop offset=".7" stop-color="${t.face}"/><stop offset="1" stop-color="#c9c3b2"/></radialGradient>
-    <radialGradient id="hub" cx=".35" cy=".3"><stop offset="0" stop-color="#5a5a5a"/><stop offset=".6" stop-color="#121212"/><stop offset="1" stop-color="#000"/></radialGradient></defs>
-    <circle cx="200" cy="200" r="199" fill="url(#chrome)"/>
-    <circle cx="200" cy="200" r="184" fill="#0d0d0d"/>
-    <circle cx="200" cy="200" r="179" fill="url(#dial)"/>
-    ${screws}
-    <path d="${arc(ang(g.redline),ang(g.maxRpm),R-3)}" stroke="${t.red}" stroke-width="7" fill="none"/>
-    ${ticks}${nums}
-    ${badge.length?`<g transform="translate(200 124)"><path d="M-46 -20H46L41 20H-41Z" fill="${t.support}" stroke="#0d0d0d" stroke-width="3" stroke-linejoin="round"/>
-      ${badge.map((b,i)=>`<text x="0" y="${badge.length>1?(i?15:-3):6}" text-anchor="middle" font-size="${badge.length>1?15:18}" font-style="italic" fill="#0f1f08" ${font}>${b}</text>`).join('')}</g>`:''}
-    <text x="200" y="168" text-anchor="middle" font-size="20" fill="${t.faceInk}" ${font}>${g.label} <tspan font-size="12" font-family="Barlow Semi Condensed,sans-serif" font-weight="700">×1000</tspan></text>
-    <g id="needle" transform="rotate(${g.startDeg} 200 200)">
-      <path d="M197.6 228 L199.3 ${200-R+20} L200.7 ${200-R+20} L202.4 228 Z" fill="${g.needle}" stroke="#5a0b0b" stroke-width=".8"/>
-    </g>
-    <circle cx="200" cy="200" r="21" fill="url(#hub)" stroke="#000" stroke-width="2"/>
-    <path d="M146 250Q146 244 152 244H248Q254 244 254 250L270 316Q272 324 264 328L206 356Q200 359 194 356L136 328Q128 324 130 316Z" fill="#111" stroke="#000" stroke-width="2"/>
-    <text id="spd" x="194" y="293" text-anchor="middle" font-size="46" fill="${t.accent}" ${font}>0</text>
-    <text x="240" y="292" text-anchor="middle" font-size="13" fill="${t.accent}" font-family="Barlow Semi Condensed,sans-serif" font-weight="700">km/h</text>
-    <line x1="152" y1="304" x2="248" y2="304" stroke="#4a4a4a" stroke-width="2"/>
-    <text id="gear" x="200" y="345" text-anchor="middle" font-size="40" fill="${t.accent}" ${font}>N</text>`;
-  S.needle=0;S.needleV=0;
-}
-
+/* ---------- Cockpit-Grafik und Zeiger aus der Fahrzeug-Konfiguration ---------- */
+const P=(cx,cy,d,r)=>[cx+r*Math.sin(d*Math.PI/180),cy-r*Math.cos(d*Math.PI/180)];
+// Zeiger als schlanke Spitze von außerhalb der aufgedruckten Nabe bis kurz vor die Skala, senkrecht nach oben
+function needlePath(cx,cy,hub,len,w){return`M${cx-w} ${cy-hub}L${cx-.9} ${cy-len}L${cx+.9} ${cy-len}L${cx+w} ${cy-hub}Z`}
 function applyCar(c){
   car=c;set.car=c.id;save();
-  const st=document.documentElement.style,t=c.theme;
-  for(const[k,v]of Object.entries(t))st.setProperty('--'+k,v);
-  document.querySelector('meta[name=theme-color]').content=t.bg;
-  $('carName').textContent=$('engName').textContent=c.name;
-  $('carTag').textContent=c.tag;
-  $('engInfo').textContent=`${c.drive.gears.length} Gänge · Begrenzer ${c.engine.revLimit.toLocaleString('de-DE')} U/min`;
-  $('art').innerHTML=c.art(t);
-  $('car').value=c.id;
-  $('leds').innerHTML=Array.from({length:10},(_,i)=>`<i style="--c:${i<4?t.support:i<7?t.accent:t.red}"></i>`).join('');
-  cyl=c.sound.banks.reduce((n,b)=>n+b.length,0)||8;
-  buildTach(c);S.gear=1;S.shift=null;
+  const st=document.documentElement.style;
+  for(const[k,v]of Object.entries(c.theme||{}))st.setProperty('--'+k,v);
+  $('skin-bg').src=c.skin+'bg.webp';
+  st.setProperty('--skinbg',`url(${c.skin}bg.webp)`);
+  document.querySelectorAll('[data-skin]').forEach(i=>{i.src=c.skin+i.dataset.skin+'.webp'});
+  const g=c.gauge,b=c.boost;
+  $('needlePath').setAttribute('d',needlePath(g.cx,g.cy,g.hub,g.len,4.5));
+  $('bneedlePath').setAttribute('d',needlePath(b.cx,b.cy,b.hub,b.len,3));
+  S.needle=0;S.needleV=0;S.gear=1;S.shift=null;
   send({type:'config',cfg:c.sound});
 }
 
@@ -92,8 +49,7 @@ registerProcessor('engine-synth',P);`;
     node.onaudioprocess=ev=>{const b=ev.outputBuffer;s.render(b.getChannelData(0),b.getChannelData(1),b.length)};
     send=m=>s.msg(m);
   }
-  analyser=ctx.createAnalyser();analyser.fftSize=1024;
-  node.connect(analyser);analyser.connect(ctx.destination);
+  node.connect(ctx.destination);
   send({type:'config',cfg:car.sound});
 }
 
@@ -165,21 +121,22 @@ function wheelSync(){if(set.man&&(S.running||S.starting>=0))wheelOn();else wheel
 /* ---------- UI-Helfer ---------- */
 let toastT=0;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
-function status(m,ok){const s=$('status');s.textContent=m;s.classList.toggle('ok',!!ok)}
-function press(btns,attr,val){document.querySelectorAll(`[${attr}]`).forEach(b=>b.setAttribute('aria-pressed',b.getAttribute(attr)===val))}
+function status(m,ok){const s=$('status');s.textContent=m.toUpperCase();s.classList.toggle('ok',!!ok)}
 function setSrc(src){
-  set.src=src;save();press(0,'data-src',src);
+  set.src=src;save();
+  $('srcTxt').textContent=src==='gps'?'GPS':'SIM';$('srcSwitch').classList.toggle('gps',src==='gps');
+  S.gas=S.rev=S.brk=false;
   $('app').classList.toggle('gpsmode',src==='gps');
   if(src==='gps'){startGps()}else{stopGps();S.vT=0;status('Simulation · Gas halten',false)}
 }
-function setTrans(man){set.man=man;save();$('trVal').textContent=man?'Manuell':'Auto';$('app').classList.toggle('man',man);wheelSync()}
+function setTrans(man){set.man=man;save();$('trTxt').textContent=man?'MANUELL':'AUTO';wheelSync()}
 // Auspuff-Voreinstellungen setzen Ton, Knistern und Fehlzündungen; Feineinstellung über den Klang-Dialog
 const EXH={stock:{name:'Serie',tone:.2,crk:.15,bng:.05},sport:{name:'Sport',tone:.5,crk:.6,bng:.5},open:{name:'Offen',tone:.9,crk:1,bng:1}};
 const EXH_ORDER=['stock','sport','open'];
 function setExh(k){
   const p=EXH[k];
   if(p)for(const id of['tone','crk','bng']){set[id]=p[id];$(id).value=p[id]}
-  set.exh=p?k:'custom';save();press(0,'data-exh',set.exh);$('exhVal').textContent=p?p.name:'Individuell';
+  set.exh=p?k:'custom';save();$('exTxt').textContent=(p?p.name:'Individuell').toUpperCase();
 }
 
 /* ---------- Schalten ---------- */
@@ -288,104 +245,87 @@ function step(dt,now){
 
 /* ---------- Anzeige ---------- */
 let lastTxt=0;
-const pct=x=>Math.round(clamp(x,0,1)*100);
-function setFill(id,x){const el=$(id);el.style.height=pct(x)+'%';el.style.setProperty('--w',pct(x)+'%')}
+const fmt=(x,d)=>x.toFixed(d).replace('.',',');
 function draw(dt,now){
-  const g=car.gauge,r=clamp(S.rpmOut||0,0,g.maxRpm);
+  const g=car.gauge,b=car.boost,r=clamp(S.rpmOut||0,0,g.maxRpm);
   const tgt=g.startDeg+g.sweep*r/g.maxRpm;
   if(!S.needle)S.needle=g.startDeg;
   S.needleV+=((tgt-S.needle)*180-S.needleV*22)*dt;S.needle+=S.needleV*dt;
-  const n=$('needle');if(n)n.setAttribute('transform',`rotate(${S.needle.toFixed(2)} 200 200)`);
+  $('needle').setAttribute('transform',`rotate(${S.needle.toFixed(2)} ${g.cx} ${g.cy})`);
 
-  // Schaltlicht: füllt sich bis zum Schaltpunkt, blinkt darüber und im Begrenzer
-  const up=set.man?car.shift.upHigh-200:g.redline-300,from=up-2200,leds=$('leds').children;
-  const lvl=S.running?clamp((S.rpm-from)/(up-from),0,1):0,flash=S.running&&(S.rpm>up||S.limT>0),blink=now%120<60;
-  for(let i=0;i<leds.length;i++)leds[i].classList.toggle('on',flash?blink:lvl*leds.length>=i+1);
+  // Ladedruck: steigt mit Last und Drehzahl, baut verzögert auf (Turbo-Ansprechverhalten)
+  const E=car.engine,thr=S.running?Math.max(S.thr,S.revIn):0;
+  const bT=S.running&&!S.cutNow?thr*Math.pow(clamp((S.rpm-1200)/2600,0,1),.8)*(E.boost||1.5)+.05:0;
+  S.boost=(S.boost||0)+(bT-(S.boost||0))*(1-Math.exp(-dt*(bT>(S.boost||0)?2.2:4.5)));
+  $('bneedle').setAttribute('transform',`rotate(${(b.startDeg+b.sweep*clamp(S.boost/b.max,0,1)).toFixed(2)} ${b.cx} ${b.cy})`);
 
-  // Pedale: Schienen zeigen die Eingabe, Balken das wirksame Gas bzw. die (geschätzte) Bremsung
-  const thr=S.running?Math.max(S.thr,S.revIn):0;
-  const brk=set.src==='sim'?S.brkIn:clamp((-S.a-.3)/5,0,1);
-  setFill('gasFill',S.gasIn);setFill('brkFill',S.brkIn);
-  $('gasBar').style.width=pct(thr)+'%';$('brkBar').style.width=pct(brk)+'%';
-  drawScope();
+  // Schaltblitz: Gang-Anzeige blinkt rot über dem Schaltpunkt und im Begrenzer
+  const up=set.man?car.shift.upHigh-200:g.redline-300;
+  $('gear').classList.toggle('flash',S.running&&(S.rpm>up||S.limT>0)&&now%160<80);
 
   if(now-lastTxt>90){
     lastTxt=now;
     $('spd').textContent=Math.round(S.v*3.6);
-    $('gear').textContent=!S.running?(S.starting>=0?'…':'N'):(set.man?'M':'')+S.gear;
-    $('rpmTxt').textContent=(Math.round(r/10)*10).toLocaleString('de-DE');
-    $('fire').textContent=Math.round(r/60*cyl/2)+' Hz';
-    $('loadTxt').textContent=(S.cutNow?0:pct(thr))+' %';
-    $('gasPct').textContent=pct(thr)+' %';$('brkPct').textContent=pct(brk)+' %';
+    $('gear').textContent=!S.running?(S.starting>=0?'…':'N'):S.gear;
+    $('boostTxt').textContent=fmt(S.boost,2);
+    $('trTxt').textContent=set.man?(S.running?'M '+S.gear:'MANUELL'):'AUTO';
   }
 }
-// Oszilloskop: Ausschnitt des tatsächlichen Ausgangssignals, an steigender Nullstelle ausgerichtet
-function drawScope(){
-  const cv=$('scope'),w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
-  if(!w||!h)return;
-  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
-  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
-  x.strokeStyle=car.theme.accent;x.lineWidth=2;x.shadowColor=car.theme.accent;x.shadowBlur=6;x.beginPath();
-  if(analyser&&(S.running||S.starting>=0)){
-    if(!scopeBuf)scopeBuf=new Float32Array(analyser.fftSize);
-    analyser.getFloatTimeDomainData(scopeBuf);
-    const N=scopeBuf.length>>1;let s0=0;
-    for(let i=1;i<N;i++)if(scopeBuf[i-1]<0&&scopeBuf[i]>=0){s0=i;break}
-    for(let i=0;i<N;i++){const px=i/(N-1)*w,py=h/2-clamp(scopeBuf[s0+i],-1,1)*h*.45;i?x.lineTo(px,py):x.moveTo(px,py)}
-  }else{x.moveTo(0,h/2);x.lineTo(w,h/2)}
-  x.stroke();
-}
-
 let last=performance.now();
 function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;step(dt,now);draw(dt,now);requestAnimationFrame(loop)}
 
 /* ---------- Bedienung ---------- */
 async function toggleEngine(){
   const b=$('start');
-  if(S.running||S.starting>=0){S.running=false;S.starting=-1;b.querySelector('b').textContent='Start';b.classList.remove('on');wheelSync();return}
+  if(S.running||S.starting>=0){S.running=false;S.starting=-1;b.setAttribute('aria-label','Motor starten');b.classList.remove('on');wheelSync();return}
   try{
     if(!ctx)await initAudio();
     if(ctx.state!=='running')await ctx.resume();
   }catch(e){toast('Audio konnte nicht gestartet werden');return}
-  S.starting=0;S.gear=1;b.querySelector('b').textContent='Stopp';b.classList.add('on');
+  S.starting=0;S.gear=1;b.setAttribute('aria-label','Motor stoppen');b.classList.add('on');
   if(set.src==='gps')startGps();
   wheelSync();
 }
-function hold(id,key){
-  const el=$(id);
-  const on=e=>{e.preventDefault();if(e.pointerId!==undefined)try{el.setPointerCapture(e.pointerId)}catch(x){}S[key]=true;el.classList.add('down');if(!S.running&&key!=='brk'&&S.starting<0)toast('Erst den Motor starten')};
-  const off=()=>{S[key]=false;el.classList.remove('down')};
+// keyOf: welcher Eingang gedrückt wird (GAS ist im GPS-Modus der Gasstoß)
+function hold(id,keyOf){
+  const el=$(id);let key=null;
+  const on=e=>{e.preventDefault();if(e.pointerId!==undefined)try{el.setPointerCapture(e.pointerId)}catch(x){}key=keyOf();S[key]=true;el.classList.add('down');if(!S.running&&key!=='brk'&&S.starting<0)toast('Erst den Motor starten')};
+  const off=()=>{if(key)S[key]=false;key=null;el.classList.remove('down')};
   el.addEventListener('pointerdown',on);
   ['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,off));
   el.addEventListener('contextmenu',e=>e.preventDefault());
 }
-$('car').innerHTML=CARS.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
-$('car').addEventListener('change',e=>applyCar(CARS.find(c=>c.id===e.target.value)||CARS[0]));
 const stepCar=d=>applyCar(CARS[(CARS.indexOf(car)+d+CARS.length)%CARS.length]);
 $('prevCar').addEventListener('click',()=>stepCar(-1));
 $('nextCar').addEventListener('click',()=>stepCar(1));
-$('prevCar').disabled=$('nextCar').disabled=CARS.length<2;
-document.querySelectorAll('[data-src]').forEach(b=>b.addEventListener('click',()=>setSrc(b.dataset.src)));
-document.querySelectorAll('[data-exh]').forEach(b=>b.addEventListener('click',()=>setExh(b.dataset.exh)));
-$('trChip').addEventListener('click',()=>setTrans(!set.man));
-$('exhChip').addEventListener('click',()=>setExh(EXH_ORDER[(EXH_ORDER.indexOf(set.exh)+1)%EXH_ORDER.length]));
+$('cardNext').addEventListener('click',()=>stepCar(1));
+$('prevCar').disabled=$('nextCar').disabled=$('cardNext').disabled=CARS.length<2;
+$('srcSwitch').addEventListener('click',()=>setSrc(set.src==='gps'?'sim':'gps'));
+// Getriebe: Mitte = Auto/Manuell; Pfeile schalten im manuellen Modus, sonst wechseln sie die Betriebsart
+$('trVal').addEventListener('click',()=>setTrans(!set.man));
+$('trDn').addEventListener('click',()=>set.man&&S.running?manualShift(-1):setTrans(!set.man));
+$('trUp').addEventListener('click',()=>set.man&&S.running?manualShift(1):setTrans(!set.man));
+const exStep=d=>setExh(EXH_ORDER[(Math.max(0,EXH_ORDER.indexOf(set.exh))+d+EXH_ORDER.length)%EXH_ORDER.length]);
+$('exDn').addEventListener('click',()=>exStep(-1));
+$('exVal').addEventListener('click',()=>exStep(1));
+$('exUp').addEventListener('click',()=>exStep(1));
 $('start').addEventListener('click',toggleEngine);
-$('up').addEventListener('click',()=>manualShift(1));
-$('dn').addEventListener('click',()=>manualShift(-1));
 $('openSet').addEventListener('click',()=>{const d=$('setDlg');if(d.showModal)d.showModal();else d.setAttribute('open','')});
-hold('gas','gas');hold('brk','brk');hold('rev','rev');
+hold('gas',()=>set.src==='gps'?'rev':'gas');hold('brk',()=>'brk');
 ['vol','tone','crk','bng'].forEach(k=>{const el=$(k);el.value=set[k];el.addEventListener('input',()=>{set[k]=+el.value;if(k!=='vol')setExh('custom');save()})});
-const keys={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brk',KeyS:'brk',KeyR:'rev'};
+// Taste → [Eingang, Element für die Druck-Anzeige]
+const keys={ArrowUp:['gas','gas'],KeyW:['gas','gas'],ArrowDown:['brk','brk'],KeyS:['brk','brk'],KeyR:['rev','gas']};
 addEventListener('keydown',e=>{
-  if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT'||$('setDlg').open)return;
-  if(keys[e.code]){e.preventDefault();if(!e.repeat){S[keys[e.code]]=true;$(keys[e.code]).classList.add('down')}}
+  if(e.target.tagName==='INPUT'||$('setDlg').open)return;
+  const k=keys[e.code];
+  if(k){e.preventDefault();if(!e.repeat){S[k[0]]=true;$(k[1]).classList.add('down')}}
   else if(e.code==='KeyE'||e.key==='+'){manualShift(1)}
   else if(e.code==='KeyQ'||e.key==='-'){manualShift(-1)}
   else if(e.key==='MediaTrackNext'||e.key==='MediaPlayPause'){e.preventDefault();wheelShift(1)} // Fallback, falls Medientasten als Tasten ankommen
   else if(e.key==='MediaTrackPrevious'){e.preventDefault();wheelShift(-1)}
 });
 $('tach').addEventListener('click',()=>manualShift(-1)); // Tippen auf den Drehzahlmesser = runter
-addEventListener('keyup',e=>{if(keys[e.code]){S[keys[e.code]]=false;$(keys[e.code]).classList.remove('down')}});
+addEventListener('keyup',e=>{const k=keys[e.code];if(k){S[k[0]]=false;$(k[1]).classList.remove('down')}});
 addEventListener('blur',()=>{S.gas=S.brk=S.rev=false;document.querySelectorAll('.pedal').forEach(p=>p.classList.remove('down'))});
 
 applyCar(car);
@@ -393,7 +333,7 @@ setTrans(!!set.man);
 // Auspuff-Anzeige aus den gespeicherten Werten ableiten (auch für ältere Einstellungen ohne Auspuff-Wahl)
 set.exh=EXH_ORDER.find(k=>['tone','crk','bng'].every(id=>EXH[k][id]===set[id]))||'custom';
 setExh(set.exh);
-press(0,'data-src',set.src);
+$('srcTxt').textContent=set.src==='gps'?'GPS':'SIM';$('srcSwitch').classList.toggle('gps',set.src==='gps');
 $('app').classList.toggle('gpsmode',set.src==='gps');
 status(set.src==='gps'?'GPS startet mit dem Motor':'Simulation · Gas halten',false);
 requestAnimationFrame(loop);
