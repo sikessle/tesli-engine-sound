@@ -1,9 +1,9 @@
 /* Fahrzeuge: alles Fahrzeugspezifische steckt hier (Farben, Drehzahlmesser, Getriebe, Klang). */
 const CARS=[{
   id:'monster-v8',name:'Monster V8',tag:'Monster Truck · Big-Block V8 mit Kompressor',
-  theme:{bg:'#1b1510',panel:'#261d16',ink:'#f4ede4',muted:'#b3a393',accent:'#ff5a1f',support:'#cfd5dc',red:'#ff2b2b',face:'#2b2a29',onaccent:'#1a0d05',
-         display:'"Bowlby One",Impact,sans-serif',band:'repeating-linear-gradient(-45deg,#ff5a1f 0 14px,#1b1510 14px 28px)'},
-  gauge:{maxRpm:8000,redline:6500,startDeg:-135,sweep:270,minor:250,major:1000,face:'diamond',label:'×1000 U/min',badge:'MONSTER',needle:'#ff5a1f'},
+  theme:{bg:'#1a1a1a',panel:'#262626',ink:'#ececec',muted:'#9a9a9a',accent:'#f5a524',support:'#7ac142',red:'#e0262b',onaccent:'#1a1205',
+         face:'#ebe6d6',faceInk:'#161616',display:'"Saira Condensed","Barlow Semi Condensed",sans-serif'},
+  gauge:{maxRpm:8000,redline:6500,startDeg:-135,sweep:270,minor:250,major:1000,label:'U/min',badge:['MONSTER','V8'],needle:'#e0262b'},
   engine:{idle:850,revLimit:6800,stall:2800,up:7500,down:5000},
   drive:{gears:[4.0,2.6,1.8,1.3,1.0],final:5.2,circ:5.0,accel:[5.5,4.0,2.9,2.1,1.6]},
   shift:{upLow:2200,upHigh:6300,downLow:1100,downHigh:3200,time:.24},

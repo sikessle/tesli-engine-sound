@@ -6,18 +6,19 @@ Web-App ohne Backend für den Tesla-Browser. Sie erzeugt per Web Audio einen V8-
 
 | Datei | Inhalt |
 |---|---|
-| `index.html` | Markup, lädt `style.css` und die Skripte in der Reihenfolge `synth.js` → `cars.js` → `app.js` |
-| `style.css` | Layout und Theme; Farben kommen als CSS-Variablen (`--bg`, `--accent`, …) aus `car.theme` |
+| `index.html` | Cockpit-Markup (Kopfzeile, Pedalschienen, Fahrzeug-/Klangtafel, Drehzahlmesser, Bedienleiste, Klang-Dialog); lädt `style.css` und die Skripte in der Reihenfolge `synth.js` → `cars.js` → `app.js` |
+| `style.css` | Layout und Theme; Farben kommen als CSS-Variablen (`--bg`, `--accent`, `--face`, …) aus `car.theme`; Umbruch unter 1000 px und 600 px |
 | `synth.js` | `class EngineSynth`: Klangsynthese (Zündfolge, Resonanzen, Knistern, Fehlzündungen) |
 | `cars.js` | `const CARS`: Fahrzeugkonfigurationen (`theme`, `gauge`, `engine`, `drive`, `shift`, `sound`, `art`) |
-| `app.js` | Zustand, Drehzahlmesser-SVG, Audio-Setup, GPS, Media Session/Scrollrad, Fahrphysik, Bedienung |
+| `app.js` | Zustand, Drehzahlmesser-SVG, Schaltlicht, Oszilloskop (AnalyserNode), Auspuff-Voreinstellungen, Audio-Setup, GPS, Media Session/Scrollrad, Fahrphysik, Bedienung |
 
 ## Wichtige Regeln
 
 - Kein Build-Schritt, keine Abhängigkeiten, keine Module (`import`/`export`): klassische Skripte, die auch per `file://` laufen.
 - `EngineSynth` wird per `EngineSynth.toString()` als Blob in das AudioWorklet geladen (Fallback: ScriptProcessor im Hauptthread). Die Klasse muss deshalb in sich geschlossen bleiben: keine Verweise auf `CARS`, DOM oder andere globale Namen. Kommunikation nur über `msg()` (`config`, Parameter).
 - `app.js` ist in einen Block `{ … }` gekapselt; `EngineSynth` und `CARS` sind die einzigen geteilten Globals.
-- Neues Fahrzeug: Eintrag in `CARS` anhängen, gleiche Struktur wie `monster-v8`. Fahrzeugspezifisches gehört nur dorthin.
+- Neues Fahrzeug: Eintrag in `CARS` anhängen, gleiche Struktur wie `monster-v8`. Fahrzeugspezifisches gehört nur dorthin. `theme.face`/`theme.faceInk` färben das Zifferblatt, `gauge.badge` ist ein Array mit 1–2 Zeilen.
+- Keine fremden Marken, Logos oder Fahrzeug-Lackierungen in `art` oder `badge`.
 - Zielplattform Tesla-Browser (Chromium): große Touch-Flächen, Querformat, Lautstärke muss so bleiben, dass Einsatzfahrzeuge hörbar sind.
 - UI-Texte und Kommentare auf Deutsch.
 
