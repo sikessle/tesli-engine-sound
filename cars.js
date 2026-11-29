@@ -11,7 +11,8 @@ const CARS=[{
   drive:{gears:[4.0,2.6,1.8,1.3,1.0],final:5.2,circ:5.0,accel:[5.5,4.0,2.9,2.1,1.6]},
   shift:{upLow:1900,upHigh:5200,downLow:1000,downHigh:2800,time:.24},
   // Klang: Druckstoß-Breite thump [Leerlauf, Höchstdrehzahl] in ms, Rohrlängen pipe in ms je Bank (≈ 1/(2·ms) Hz Grundresonanz),
-  // muffler [Grund-, Zusatz-Grenzfrequenz] in Hz, cylVar = Streuung je Zylinder (mehr = unruhiger, blubbernder)
-  sound:{banks:[[0,270,450,540],[90,180,360,630]],res:[[52,170],[60,198]],lope:.75,grit:.22,whine:{mult:.22,gain:.025},drive:1.5,
-         pipe:[7.4,8.4],pipeFb:.62,thump:[3.2,1.0],cylVar:.22,muffler:[140,1400],crackle:1,bang:1,shiftPop:.6}
+  // muffler [Grund-, Zusatz-Grenzfrequenz] in Hz, cylVar = Streuung je Zylinder (mehr = unruhiger, blubbernder),
+  // grit/gritHz = Rauheit und deren Frequenz, drive = Sättigung, outLp = Tiefpass danach in Hz
+  sound:{banks:[[0,270,450,540],[90,180,360,630]],res:[[40,130],[46,150]],lope:.95,grit:.4,gritHz:350,whine:{mult:.22,gain:.015},drive:2,
+         pipe:[9.6,10.9],pipeFb:.68,thump:[4.4,1.4],cylVar:.32,muffler:[90,800],outLp:2200,crackle:1,bang:1,shiftPop:.6}
 }];

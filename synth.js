@@ -4,12 +4,12 @@
    Modell je Zylinderbank (Cross-Plane-V8: ungleichmäßige Zündabstände pro Bank = Blubbern):
    Zündung → weicher Druckstoß (zweipoliger Tiefpass auf einen Impuls, Breite tau) → Auspuffrohr
    (Verzögerung mit invertierter Reflexion = tiefe Rohrresonanz) → Schalldämpfer (Tiefpass) + Gehäuse-Resonanzen
-   → Hochpass gegen Gleichanteil → weiche, leicht asymmetrische Sättigung. */
+   → Hochpass gegen Gleichanteil → weiche, leicht asymmetrische Sättigung → Tiefpass gegen Zischeln. */
 class EngineSynth{
   constructor(sr){
     this.sr=sr;this.p={rpm:0,load:0,cut:1,crackle:0,vol:.8,tone:.5,starter:0};
     this.rpm=0;this.load=0;this.vol=0;this.ph=0;this.nx=0;this.seed=987654321;
-    this.imp=[0,0];this.s1=[0,0];this.s2=[0,0];this.m1=[0,0];this.m2=[0,0];this.nl=0;
+    this.imp=[0,0];this.s1=[0,0];this.s2=[0,0];this.m1=[0,0];this.m2=[0,0];this.nl=0;this.stA=0;this.ol=[0,0];
     this.dl=[0,0];this.dr=[0,0];
     this.wp=0;this.sp=0;this.bph=0;this.popE=0;this.bangE=0;
     this.kR=1-Math.exp(-1/(0.012*sr));this.kL=1-Math.exp(-1/(0.03*sr));
@@ -20,7 +20,7 @@ class EngineSynth{
   bp(f,x){const y=f.b0*x+f.b2*f.x2-f.a1*f.y1-f.a2*f.y2;f.x2=f.x1;f.x1=x;f.y2=f.y1;f.y1=y;return y}
   cfg(c){
     const d=Object.assign({banks:[[0,270,450,540],[90,180,360,630]],res:[[55,180],[63,210]],lope:.5,grit:.25,
-      whine:{mult:.2,gain:.03},drive:1.4,bang:1,pipe:[7.2,8.1],pipeFb:.6,thump:[3.6,1.1],cylVar:.18,muffler:[160,1500]},c||{});
+      whine:{mult:.2,gain:.02},drive:1.8,bang:1,pipe:[9.6,10.9],pipeFb:.68,thump:[4.4,1.4],cylVar:.3,muffler:[90,800],gritHz:350,outLp:2200},c||{});
     this.c=d;this.ev=[];
     d.banks.forEach((arr,b)=>arr.forEach(a=>this.ev.push({pos:a/720,b})));
     this.ev.sort((x,y)=>x.pos-y.pos);this.nx=0;this.jit=new Float32Array(this.ev.length);
@@ -50,8 +50,8 @@ class EngineSynth{
     const rn0=Math.min(1,this.rpm/6000);
     // Druckstoß: bei niedriger Drehzahl breit und weich, bei hoher schmaler
     const tau=(c.thump[0]+(c.thump[1]-c.thump[0])*rn0)/1000,kt=1-Math.exp(-1/(tau*sr)),gi=1/kt;
-    const fc=c.muffler[0]+c.muffler[1]*p.tone*(.25+.75*this.load)+this.rpm*.08;
-    const km=1-Math.exp(-T*fc/sr),kn=1-Math.exp(-T*700/sr);
+    const fc=c.muffler[0]+c.muffler[1]*p.tone*(.25+.75*this.load)+this.rpm*.05;
+    const km=1-Math.exp(-T*fc/sr),kn=1-Math.exp(-T*c.gritHz/sr),ko=1-Math.exp(-T*c.outLp/sr),kst=1-Math.exp(-1/(.06*sr));
     const pd=Math.exp(-1/(.02*sr)),bd=Math.exp(-1/(.09*sr));
     const lope=c.lope*Math.max(0,Math.min(1,1-(this.rpm-900)/1700));
     const fb=-c.pipeFb,pk=1-Math.exp(-T*900/sr);
@@ -80,14 +80,21 @@ class EngineSynth{
         const y=x+fb*P.lp;P.buf[P.i]=y;P.i=(P.i+1)%P.buf.length;
         // Schalldämpfer: zweipoliger Tiefpass, öffnet mit Last und Auspuff-Ton
         this.m1[b]+=(y-this.m1[b])*km;this.m2[b]+=(this.m1[b]-this.m2[b])*km;
-        const o=this.m2[b]*2.4+this.bp(this.res[b][0],x)*2.1+this.bp(this.res[b][1],x)*.7;
+        // Rauheit: tiefes Rauschen im Takt der Druckstöße, am Schalldämpfer vorbei (Knurren statt glattem Brummen)
+        const o=this.m2[b]*2.4+this.bp(this.res[b][0],x)*2.1+this.bp(this.res[b][1],x)*.7+this.s2[b]*this.nl*c.grit*5*(.4+.6*load);
         if(b)o1=o;else o0=o;
       }
       this.wp+=rpm*c.whine.mult/sr;if(this.wp>1)this.wp-=1;
       const wh=(Math.sin(T*this.wp)+.3*Math.sin(2*T*this.wp))*c.whine.gain*(.15+.85*load)*Math.min(1,rn*1.4);
       const intake=this.bp(this.inF,n1)*.25*load*rn;
       let st=0;
-      if(p.starter>0){this.sp+=150/sr;if(this.sp>1)this.sp-=1;st=(this.sp*2-1)*.1*p.starter*(.6+.4*Math.sin(T*this.ph*4))}
+      // Anlasser: weiches Surren, im Takt der Verdichtungshübe moduliert; Ein-/Ausblenden ohne Sprung (kein Klicken)
+      this.stA+=(p.starter-this.stA)*kst;
+      if(this.stA>1e-4){
+        this.sp+=95/sr;if(this.sp>1)this.sp-=1;
+        const comp=.5-.5*Math.cos(T*this.ph*8);
+        st=((Math.sin(T*this.sp)*.6+Math.sin(2*T*this.sp)*.25)*(.45+.55*comp)+this.nl*1.2*comp)*.16*this.stA;
+      }
       if(p.crackle>0&&this.rnd()<p.crackle/sr)this.popE=Math.max(this.popE,.35+.65*this.rnd());
       let pop=0;
       if(this.popE>1e-4){pop=(this.bp(this.popF,n1)*2.2+n1*.25)*this.popE;this.popE*=pd}
@@ -98,8 +105,10 @@ class EngineSynth{
       // Hochpass ~14 Hz gegen Gleichanteil, lässt das tiefe Blubbern durch
       const yl=l-this.dl[0]+.998*this.dl[1];this.dl[0]=l;this.dl[1]=yl;
       const yr=r-this.dr[0]+.998*this.dr[1];this.dr[0]=r;this.dr[1]=yr;
-      const drv=c.drive*(.8+.6*load),g=this.vol*.85,a=.15,ta=Math.tanh(a);
-      L[i]=(Math.tanh(yl*drv+a)-ta)*g;R[i]=(Math.tanh(yr*drv+a)-ta)*g;
+      const drv=c.drive*(.8+.6*load),g=this.vol*.64,a=.15,ta=Math.tanh(a);
+      // Sättigung macht den Klang rau; der Tiefpass danach nimmt das Zischeln wieder weg
+      this.ol[0]+=((Math.tanh(yl*drv+a)-ta)-this.ol[0])*ko;this.ol[1]+=((Math.tanh(yr*drv+a)-ta)-this.ol[1])*ko;
+      L[i]=this.ol[0]*g;R[i]=this.ol[1]*g;
     }
   }
 }
