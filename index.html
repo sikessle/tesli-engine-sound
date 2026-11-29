@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0b0b">
+<!-- Cache-Breaker: der Pages-Workflow ersetzt den Platzhalter in den ?v=-Parametern durch die Commit-Kennung -->
 <title>Engine Sound</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:ital,wght@0,600;0,800;1,800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=__V__">
 </head>
 <body>
 <!-- Cockpit-Bühne im Seitenverhältnis der Grafik (1670×942). Positionen in Bildpixeln: --x/--y/--w/--h -->
@@ -83,8 +84,8 @@
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="synth.js"></script>
-<script src="cars.js"></script>
-<script src="app.js"></script>
+<script src="synth.js?v=__V__"></script>
+<script src="cars.js?v=__V__"></script>
+<script src="app.js?v=__V__"></script>
 </body>
 </html>

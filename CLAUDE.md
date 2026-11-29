@@ -37,3 +37,5 @@ Dann `http://localhost:8000/` öffnen, Simulation wählen, Start, Gas halten (Ta
 ## Deployment
 
 GitHub Pages über `.github/workflows/pages.yml`: jeder Push auf `main` veröffentlicht die fünf Dateien und `img/`. Neue Dateien, die ausgeliefert werden sollen, im Workflow beim `cp` ergänzen.
+
+Cache-Breaker: In `index.html` tragen CSS und Skripte `?v=__V__`; der Workflow ersetzt den Platzhalter durch die Commit-Kennung und schreibt `version.json`. `app.js` hängt dieselbe Version an die Grafik-URLs (`vq()`) und lädt die Seite neu, wenn `version.json` eine neuere Version meldet (beim Öffnen und beim Zurückkehren zur Seite, nie bei laufendem Motor). Neue Dateien immer mit `?v=__V__` bzw. `vq()` einbinden.
