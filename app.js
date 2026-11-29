@@ -2,6 +2,9 @@
 {
 
 const $=id=>document.getElementById(id);
+// Version aus der eigenen Skript-URL (app.js?v=…); lokal steht dort der Platzhalter __V__
+const VER=(/[?&]v=([^&]+)/.exec(document.currentScript&&document.currentScript.src||'')||[])[1]||'__V__';
+const vq=u=>u+'?v='+VER;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t;
 const KEY='engine-sound-v1';
 let set={car:CARS[0].id,src:'sim',man:false,exh:'sport',vol:.8,tone:.5,crk:.6,bng:.5};
@@ -20,9 +23,9 @@ function applyCar(c){
   car=c;set.car=c.id;save();
   const st=document.documentElement.style;
   for(const[k,v]of Object.entries(c.theme||{}))st.setProperty('--'+k,v);
-  $('skin-bg').src=c.skin+'bg.webp';
-  st.setProperty('--skinbg',`url(${c.skin}bg.webp)`);
-  document.querySelectorAll('[data-skin]').forEach(i=>{i.src=c.skin+i.dataset.skin+'.webp'});
+  $('skin-bg').src=vq(c.skin+'bg.webp');
+  st.setProperty('--skinbg',`url(${vq(c.skin+'bg.webp')})`);
+  document.querySelectorAll('[data-skin]').forEach(i=>{i.src=vq(c.skin+i.dataset.skin+'.webp')});
   const g=c.gauge,b=c.boost;
   $('needlePath').setAttribute('d',needlePath(g.cx,g.cy,g.hub,g.len,4.5));
   $('bneedlePath').setAttribute('d',needlePath(b.cx,b.cy,b.hub,b.len,3));
@@ -327,6 +330,20 @@ addEventListener('keydown',e=>{
 $('tach').addEventListener('click',()=>manualShift(-1)); // Tippen auf den Drehzahlmesser = runter
 addEventListener('keyup',e=>{const k=keys[e.code];if(k){S[k[0]]=false;$(k[1]).classList.remove('down')}});
 addEventListener('blur',()=>{S.gas=S.brk=S.rev=false;document.querySelectorAll('.pedal').forEach(p=>p.classList.remove('down'))});
+
+/* ---------- Update-Prüfung ----------
+   GitHub Pages lässt Browser index.html bis zu 10 min zwischenspeichern. Darum beim Laden und beim Zurückkehren
+   zur Seite version.json ungecacht abfragen und bei neuer Version neu laden – nie bei laufendem Motor. */
+function checkUpdate(){
+  if(VER==='__V__'||S.running||S.starting>=0)return;
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+    if(!j||!j.v||j.v===VER||S.running||S.starting>=0)return;
+    if(new URLSearchParams(location.search).get('v')===j.v)return; // schon versucht: keine Neulade-Schleife
+    location.replace(location.pathname+'?v='+encodeURIComponent(j.v));
+  }).catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+checkUpdate();
 
 applyCar(car);
 setTrans(!!set.man);
