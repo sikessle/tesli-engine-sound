@@ -58,12 +58,20 @@ registerProcessor('engine-synth',P);`;
 
 /* ---------- GPS ---------- */
 function hav(a,b){const r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 12742000*Math.asin(Math.sqrt(x))}
-function startGps(){
-  if(S.watch!==null)return;
+// force: bestehende Abfrage verwerfen und neu anfragen (z. B. beim Umschalten auf GPS)
+function startGps(force){
   if(!('geolocation'in navigator))return gpsFail('Kein GPS im Browser');
+  if(S.watch!==null){if(!force)return;stopGps()}
+  const opts={enableHighAccuracy:true,maximumAge:0,timeout:30000};
+  const err=e=>{
+    if(e.code===1)gpsFail('Standort nicht freigegeben – bitte in den Browser-Einstellungen erlauben');
+    else if(e.code===3)status('GPS-Signal wird gesucht …',false); // kein Fix (Garage, Tunnel): weiter warten
+    else gpsFail('GPS nicht verfügbar');
+  };
+  status('Standort wird angefragt …',false);
   try{
-    S.watch=navigator.geolocation.watchPosition(onFix,e=>gpsFail(e.code===1?'Standort nicht freigegeben':'GPS nicht verfügbar'),{enableHighAccuracy:true,maximumAge:0,timeout:20000});
-    status('GPS wird gesucht …',false);
+    navigator.geolocation.getCurrentPosition(onFix,err,opts); // löst die Berechtigungsabfrage sofort aus
+    S.watch=navigator.geolocation.watchPosition(onFix,err,opts);
   }catch(e){gpsFail('GPS blockiert')}
 }
 function stopGps(){if(S.watch!==null){try{navigator.geolocation.clearWatch(S.watch)}catch(e){}S.watch=null}}
@@ -123,14 +131,14 @@ function wheelSync(){if(set.man&&(S.running||S.starting>=0))wheelOn();else wheel
 
 /* ---------- UI-Helfer ---------- */
 let toastT=0;
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600+Math.max(0,m.length-50)*40)}
 function status(m,ok){const s=$('status');s.textContent=m.toUpperCase();s.classList.toggle('ok',!!ok)}
 function setSrc(src){
   set.src=src;save();
   $('srcTxt').textContent=src==='gps'?'GPS':'SIM';$('srcSwitch').classList.toggle('gps',src==='gps');
   S.gas=S.rev=S.brk=false;
   $('app').classList.toggle('gpsmode',src==='gps');
-  if(src==='gps'){startGps()}else{stopGps();S.vT=0;status('Simulation · Gas halten',false)}
+  if(src==='gps'){startGps(true)}else{stopGps();S.vT=0;status('Simulation · Gas halten',false)}
 }
 function setTrans(man){set.man=man;save();$('trTxt').textContent=man?'MANUELL':'AUTO';wheelSync()}
 // Auspuff-Voreinstellungen setzen Ton, Knistern und Fehlzündungen; Feineinstellung über den Klang-Dialog
@@ -352,6 +360,6 @@ set.exh=EXH_ORDER.find(k=>['tone','crk','bng'].every(id=>EXH[k][id]===set[id]))|
 setExh(set.exh);
 $('srcTxt').textContent=set.src==='gps'?'GPS':'SIM';$('srcSwitch').classList.toggle('gps',set.src==='gps');
 $('app').classList.toggle('gpsmode',set.src==='gps');
-status(set.src==='gps'?'GPS startet mit dem Motor':'Simulation · Gas halten',false);
+if(set.src==='gps')startGps();else status('Simulation · Gas halten',false);
 requestAnimationFrame(loop);
 }
