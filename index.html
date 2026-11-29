@@ -3,57 +3,97 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#1b1510">
+<meta name="theme-color" content="#1a1a1a">
 <title>Engine Sound</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Barlow+Semi+Condensed:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Barlow+Semi+Condensed:wght@500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><b id="carName">Monster V8</b><small id="carTag"></small></div>
-    <label class="sel">Fahrzeug <select id="car"></select></label>
+    <button type="button" class="nav" id="prevCar" aria-label="Vorheriges Fahrzeug">‹</button>
+    <label class="carpick"><span id="carName">Monster V8</span><span class="caret" aria-hidden="true">⌄</span>
+      <select id="car" aria-label="Fahrzeug"></select></label>
+    <button type="button" class="nav" id="nextCar" aria-label="Nächstes Fahrzeug">›</button>
+    <div class="spacer"></div>
     <div class="seg" role="group" aria-label="Geschwindigkeitsquelle">
       <button type="button" data-src="gps">GPS</button><button type="button" data-src="sim">Simulation</button>
     </div>
-    <button type="button" id="start" class="start">Start</button>
+    <p class="status" id="status">Simulation</p>
+    <button type="button" class="gear-btn" id="openSet" aria-label="Klang-Einstellungen">⚙</button>
   </header>
 
   <main class="dash">
-    <section class="side left">
-      <div class="art" id="art"></div>
-      <div class="readout"><span id="spd" class="big">0</span><span class="lbl">km/h</span></div>
-      <p class="status" id="status">Simulation</p>
-    </section>
-    <section class="tachwrap"><svg id="tach" viewBox="0 0 400 400" role="img" aria-label="Drehzahlmesser"></svg></section>
-    <section class="side right">
-      <div class="gearbox"><span class="lbl">Gang</span><span id="gear" class="big">P</span></div>
-      <div class="meter"><span class="lbl">Last</span><div class="bar"><i id="load"></i></div></div>
-      <div class="seg" role="group" aria-label="Getriebe">
-        <button type="button" data-tr="auto">Auto</button><button type="button" data-tr="man">Manuell</button>
+    <button type="button" class="rail pedal brake" id="brk" aria-label="Bremse">
+      <span class="rail-lbl">Bremse</span><span class="ribs"><i class="fill" id="brkFill"></i></span><span class="rail-ico">❚❚</span>
+    </button>
+
+    <section class="plate eng">
+      <div class="screen">
+        <p class="cap">Fahrzeug</p>
+        <div class="art" id="art"></div>
+        <b id="engName">Monster V8</b>
+        <small id="carTag"></small>
+        <small id="engInfo"></small>
       </div>
-      <div class="shiftbtns"><button type="button" id="dn" aria-label="Herunterschalten">−</button><button type="button" id="up" aria-label="Hochschalten">+</button></div>
     </section>
+
+    <section class="tachwrap">
+      <div class="leds" id="leds" aria-hidden="true"></div>
+      <svg id="tach" viewBox="0 0 400 400" role="img" aria-label="Drehzahlmesser – antippen zum Herunterschalten"></svg>
+      <p class="rpmline"><b id="rpmTxt">0</b> U/min</p>
+    </section>
+
+    <section class="plate snd">
+      <div class="screen">
+        <p class="cap">Motorklang</p>
+        <canvas id="scope" aria-hidden="true"></canvas>
+        <div class="stats">
+          <div><small>Zündfrequenz</small><b id="fire">0 Hz</b></div>
+          <div class="r"><small>Last</small><b id="loadTxt">0 %</b></div>
+        </div>
+        <div class="exh" role="group" aria-label="Auspuff">
+          <button type="button" data-exh="stock">Serie</button><button type="button" data-exh="sport">Sport</button><button type="button" data-exh="open">Offen</button>
+        </div>
+      </div>
+    </section>
+
+    <button type="button" class="rail pedal gas" id="gas" aria-label="Gas">
+      <span class="rail-lbl">Gas</span><span class="ribs"><i class="fill" id="gasFill"></i></span><span class="rail-ico">︽</span>
+    </button>
   </main>
 
-  <footer class="controls" id="controls">
-    <div class="pedals">
-      <button type="button" class="pedal brake" id="brk">Bremse</button>
-      <button type="button" class="pedal rev" id="rev">Gasstoß</button>
-      <button type="button" class="pedal gas" id="gas">Gas</button>
-    </div>
-    <details class="sound">
-      <summary>Klang</summary>
-      <div class="sliders">
-        <label>Lautstärke <input type="range" id="vol" min="0" max="1" step="0.01"></label>
-        <label>Auspuff-Ton <input type="range" id="tone" min="0" max="1" step="0.01"></label>
-        <label>Knistern im Schub <input type="range" id="crk" min="0" max="1" step="0.01"></label>
-        <label>Fehlzündungen <input type="range" id="bng" min="0" max="1" step="0.01"></label>
+  <footer class="controls">
+    <div class="plate round-plate"><button type="button" id="start" class="startbtn"><span>Motor</span><b>Start</b></button></div>
+    <div class="mid">
+      <div class="chips">
+        <button type="button" class="shift" id="dn" aria-label="Herunterschalten">−</button>
+        <button type="button" class="chip" id="trChip"><small>Getriebe</small><b id="trVal">Auto</b><i>›</i></button>
+        <button type="button" class="chip" id="exhChip"><small>Auspuff</small><b id="exhVal">Sport</b><i>›</i></button>
+        <button type="button" class="shift" id="up" aria-label="Hochschalten">+</button>
       </div>
-    </details>
+      <div class="bars">
+        <div><small>Gas</small><b id="gasPct">0 %</b><span class="track"><i id="gasBar"></i></span></div>
+        <div><small>Bremse</small><b id="brkPct">0 %</b><span class="track"><i id="brkBar"></i></span></div>
+      </div>
+    </div>
+    <div class="plate round-plate"><button type="button" class="pedal revbtn" id="rev">Gas&shy;stoß</button></div>
   </footer>
-  <p class="note">Motor und Lautstärke vor der Fahrt einstellen, Einsatzfahrzeuge müssen hörbar bleiben. Manuell: linkes Scrollrad rechts kippen oder drücken = hoch, links kippen oder Drehzahlmesser antippen = runter. Tastatur: ↑ Gas, ↓ Bremse, R Gasstoß, Q/E Schalten.</p>
 </div>
+
+<dialog id="setDlg" aria-labelledby="setTitle">
+  <form method="dialog">
+    <h2 id="setTitle">Klang</h2>
+    <div class="sliders">
+      <label>Lautstärke <input type="range" id="vol" min="0" max="1" step="0.01"></label>
+      <label>Auspuff-Ton <input type="range" id="tone" min="0" max="1" step="0.01"></label>
+      <label>Knistern im Schub <input type="range" id="crk" min="0" max="1" step="0.01"></label>
+      <label>Fehlzündungen <input type="range" id="bng" min="0" max="1" step="0.01"></label>
+    </div>
+    <p class="note">Motor und Lautstärke vor der Fahrt einstellen, Einsatzfahrzeuge müssen hörbar bleiben. Manuell: linkes Scrollrad rechts kippen oder drücken = hoch, links kippen oder Drehzahlmesser antippen = runter. Tastatur: ↑ Gas, ↓ Bremse, R Gasstoß, Q/E Schalten.</p>
+    <button class="close">Fertig</button>
+  </form>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="synth.js"></script>
